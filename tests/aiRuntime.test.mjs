@@ -240,3 +240,19 @@ test("embeddings fall back deterministically and still trigger usage hooks", asy
   assert.equal(seenUsage[0].useCase, "embedding");
   assert.equal(seenUsage[0].model, "core:embedding");
 });
+
+test("Gemini embedding credentials stay in the request header", async () => {
+  process.env.GEMINI_API_KEY = "fixture-credential";
+  process.env.FOUNDEROS_ALLOW_EXTERNAL_EMBEDDINGS = "true";
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url, init };
+    return Response.json({ embedding: { values: [1, 2] } });
+  };
+  const ai = await loadAiModule();
+  await ai.executeEmbeddingWithUsage("public information about weather");
+  assert.ok(seen);
+  assert.ok(!seen.url.includes("fixture-credential"));
+  assert.equal(seen.init.headers["x-goog-api-key"], "fixture-credential");
+  assert.equal(seen.init.redirect, "error");
+});

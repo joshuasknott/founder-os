@@ -397,10 +397,11 @@ async function callGemini(
 
   const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      redirect: "error",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: options.systemPrompt }] },
         contents: [{ role: "user", parts: [{ text: options.userPrompt }] }],
@@ -452,6 +453,8 @@ async function callSelectedRoute(
   throw new Error("Selected route is not available for this request.");
 }
 
+class AccountingFailure extends Error {}
+
 async function runText(options: TextOutputOptions & { structured?: boolean }): Promise<CoreAIResult> {
   let lastError: unknown;
   const routeSelection = selectModelRoute(routeRequestForCoreUseCase({
@@ -468,9 +471,15 @@ async function runText(options: TextOutputOptions & { structured?: boolean }): P
   for (const routeId of routeIds) {
     try {
       const result = await callSelectedRoute(routeId, options);
-      await options.onUsage?.(result.usage);
+      // Recording can fail after a billable response. Do not retry a paid request
+      // against another provider when accounting fails.
+      if (options.onUsage) {
+        try { await options.onUsage(result.usage); }
+        catch { throw new AccountingFailure(); }
+      }
       return result;
     } catch (error) {
+      if (error instanceof AccountingFailure) throw new Error("Usage recording failed.");
       lastError = error;
     }
   }
@@ -830,10 +839,11 @@ export async function executeEmbeddingWithUsage(
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        redirect: "error",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           model: `models/${model}`,
           content: { parts: [{ text }] },
