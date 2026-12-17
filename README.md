@@ -1,6 +1,8 @@
-# FounderOS
+# ![FounderOS — Priorities · Decisions · Work](.github/readme-cover.svg)
 
-A private AI-native operating system for a non-technical founder running one business. One calm place to ask, decide, delegate, review, and reuse company knowledge.
+A founder can turn a question into a task, review the result and keep the decision with the company knowledge that informed it. FounderOS organises one business across five connected views.
+
+[Surfaces](#surfaces) · [Getting Started](#getting-started) · [Workers](#workers) · [Testing](#testing)
 
 ## Surfaces
 
