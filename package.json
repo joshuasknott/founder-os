@@ -60,7 +60,7 @@
   "overrides": {
     "@babel/core": "^7.29.7",
     "dompurify": "^3.4.11",
-    "hono": "^4.12.26",
+    "hono": "^4.13.26",
     "js-yaml": "^4.2.0",
     "postcss": "^8.5.15",
     "ws": "^8.21.0"
