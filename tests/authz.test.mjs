@@ -177,3 +177,24 @@ test("workspace seeding attaches Clerk identities to existing users by normalize
     },
   ]);
 });
+
+test("workspace access requires identity, membership and the requested role", async () => {
+  const identity = { tokenIdentifier: "fixture|viewer", subject: "viewer" };
+  const workspaceId = "workspaces:own";
+  const db = createMockDb({
+    users: [{ _id: "users:viewer", externalId: identity.tokenIdentifier, workspaceId, role: "Viewer" }],
+  });
+  const ctx = { db, auth: { getUserIdentity: async () => identity } };
+
+  await assert.rejects(
+    authz.requireWorkspaceAccess({ db, auth: { getUserIdentity: async () => null } }),
+    /Sign in to continue/,
+  );
+  assert.equal((await authz.requireWorkspaceAccess(ctx, workspaceId)).workspaceId, workspaceId);
+  await assert.rejects(authz.requireWorkspaceAccess(ctx, "workspaces:other"), /do not have access/);
+  await assert.rejects(authz.requireOwnedWorkspace(ctx, workspaceId), /do not have access/);
+  assert.throws(
+    () => authz.ensureDocWorkspace({ workspaceId: "workspaces:other" }, workspaceId),
+    /do not have access/,
+  );
+});
