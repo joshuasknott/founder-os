@@ -417,3 +417,45 @@ test("refinement run model turns founder changes into a new queued build step", 
   assert.equal(refinement.updatedObjective.includes("Founder requested changes"), true);
   assert.equal(refinement.message, "I added those changes and will prepare a new review version.");
 });
+
+test("re-leasing a failed run preserves its original review evidence", () => {
+  const evidence = {
+    outputItemId: "items:draft",
+    outputDocumentId: "documents:brief",
+    previewUrl: "http://127.0.0.1:3100",
+    internalNotes: JSON.stringify({ qa: { checkedPages: ["/", "/pricing"] } }),
+  };
+  const run = {
+    ...evidence,
+    kind: "code_preview",
+    title: "Check preview",
+    status: "working",
+    attemptCount: 1,
+    maxAttempts: 2,
+    leaseId: "first",
+  };
+  const failure = runtime.failRunState(run, {
+    now: 1000,
+    failureReason: "Temporary interruption",
+    internalError: "WorkerOverloaded",
+  });
+  const queued = { ...run, ...failure.patch };
+  assert.equal(queued.status, "queued");
+  assert.equal(queued.leaseId, undefined);
+  assert.equal(runtime.canLeaseRun(queued, [run.kind], queued.nextRetryAt), true);
+
+  const retried = {
+    ...queued,
+    ...runtime.leaseRunPatch(queued, {
+      now: queued.nextRetryAt,
+      leaseId: "second",
+      leaseOwner: "worker-2",
+    }),
+  };
+  assert.equal(retried.attemptCount, 2);
+  assert.equal(retried.leaseId, "second");
+  assert.equal(retried.lastError, "WorkerOverloaded");
+  for (const [field, value] of Object.entries(evidence)) {
+    assert.equal(retried[field], value, field);
+  }
+});
